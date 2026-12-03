@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { quickCreate } from "@/app/actions/create";
 
 type SearchItem = { id: string; label: string; detail: string; href: string; type: string };
-const areas = [["⌂","Home","overview"],["✎","Write","chapters"],["◇","Plan","plan"],["◎","Characters","characters"],["⌖","Places","places"],["◈","World","world"],["↝","Timeline","timeline"],["✓","Review","review"],["⌕","Search","search"]] as const;
+const areas = [["⌂","Home","overview"],["✎","Write","chapters"],["◇","Plan","plan"],["◎","Characters","characters"],["⌖","Places","places"],["◈","World","world"],["↝","Timeline","timeline"],["◔","Progress","progress"],["✓","Review","review"],["⌕","Search","search"]] as const;
 const creates = [["scene","Scene","Start a new piece of prose"],["chapter","Chapter","Add structure"],["character","Character","Only a name is required"],["place","Place","Create without leaving your flow"],["event","Timeline event","Place something in story time"],["object","Object","Track ownership and location"],["thread","Plot thread","Connect scenes across the story"]] as const;
 
 export function StudioWorkspaceChrome({projectId,projectTitle,children,items}:{projectId:string;projectTitle:string;children:React.ReactNode;items:SearchItem[]}) {

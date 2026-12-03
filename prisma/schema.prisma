@@ -234,6 +234,8 @@ model Series {
   imports          ImportJob[]
   exports          ExportJob[]
   canonUniverse    CanonUniverse?
+  writingGoal      WritingGoal?
+  wordSnapshots    WordCountSnapshot[]
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   deletedAt        DateTime?
@@ -1227,4 +1229,29 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([seriesId, createdAt])
+}
+
+model WritingGoal {
+  id          String    @id @default(cuid())
+  seriesId    String    @unique
+  targetWords Int?
+  dailyWords  Int?
+  deadline    DateTime? @db.Date
+  restDays    Int[]     @default([])
+  timezone    String    @default("UTC")
+  series      Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model WordCountSnapshot {
+  id         String   @id @default(cuid())
+  seriesId   String
+  day        DateTime @db.Date
+  totalWords Int
+  series     Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([seriesId, day])
+  @@index([seriesId, day])
 }
