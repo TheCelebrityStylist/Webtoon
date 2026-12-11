@@ -1,0 +1,57 @@
+/* Polish pass, Dec 2026 — fixes found by walking the live studio. Loaded last. */
+
+/* 1. The writing canvas lives inside the studio frame, not over it.
+      It used to cover the whole viewport, hiding the chapter list behind the left rail,
+      and rendered a second top bar underneath the studio's own. */
+.workspace-frame .story-canvas { inset: 57px 0 0 72px; grid-template-rows: minmax(0, 1fr); }
+.workspace-frame .story-canvas > .canvas-topbar { display: none; }
+@media (max-width: 700px) { .workspace-frame .story-canvas { inset: 57px 0 62px 0; } }
+
+/* 2. The page is the frame. No second box drawn inside it while typing. */
+.paper .manuscript, .paper .manuscript:focus, .paper .manuscript.ProseMirror-focused { outline: none; box-shadow: none; }
+
+/* 3. Story time stays out of the way: a small clock that opens on hover or keyboard focus. */
+.workspace-frame .story-time-machine { left: auto; right: 24px; bottom: 20px; width: auto; transform: none; grid-template-columns: auto; padding: 6px; border-radius: 999px; box-shadow: 0 10px 30px rgba(41, 30, 38, .12); transition: border-radius .2s; }
+.workspace-frame .story-time-machine:not(:hover):not(:focus-within) > :not(:first-child) { display: none; }
+.workspace-frame .story-time-machine:hover, .workspace-frame .story-time-machine:focus-within { grid-template-columns: 24px 32px minmax(220px, 360px) 32px 150px; padding: 10px 14px; border-radius: 14px; }
+
+/* 4. Rail: readable icons, a label on hover, a clear active state. */
+.workspace-rail nav a { position: relative; color: #6f6469; }
+.workspace-rail nav a:hover { color: #292629; background: #efe9e3; }
+.workspace-rail nav a[aria-current="page"] { color: #8e3b2c; background: #f4e3de; }
+.workspace-rail nav a > span { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 5px 9px; border-radius: 7px; background: #292629; color: #fff; font-size: .75rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 40; }
+.workspace-rail nav a:hover > span, .workspace-rail nav a:focus-visible > span { opacity: 1; }
+.workspace-shell .workspace-rail nav a i { color: inherit; }
+.workspace-shell .workspace-rail nav a { color: #7a6f75; }
+.workspace-shell .workspace-rail nav a:hover { color: #292629; }
+.workspace-shell .workspace-rail nav a[aria-current="page"] { color: #8e3b2c; }
+
+.outline-add { display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1; }
+.outline-add svg { flex: none; }
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Studio shell: one light top bar instead of a dark sidebar full of links that need a project. */
+.studio-shell--top { display: block; min-height: 100vh; background: #f5f1eb; }
+.studio-shell--top > .studio-main { display: block; min-height: calc(100vh - 57px); }
+.studio-topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 2rem; height: 57px; padding: 0 clamp(1rem, 3vw, 2rem); border-bottom: 1px solid #e6dfd8; background: rgba(250, 248, 244, .92); backdrop-filter: blur(8px); }
+.studio-wordmark { display: inline-flex; align-items: center; gap: .55rem; font: 600 1.2rem/1 Georgia, serif; color: #292629; text-decoration: none; letter-spacing: -.01em; }
+.studio-wordmark i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #342a36; color: #f6efe9; font: italic 400 1.05rem Georgia, serif; }
+.studio-topbar nav { display: flex; gap: .3rem; }
+.studio-topbar nav a { padding: .45rem .75rem; border-radius: 8px; color: #5d5258; font-size: .9rem; text-decoration: none; }
+.studio-topbar nav a:hover { background: #ece5de; color: #292629; }
+.studio-account { display: flex; align-items: center; gap: .8rem; margin-left: auto; }
+.studio-account .locale-switcher label { display: flex; align-items: center; gap: .4rem; }
+.studio-account .locale-switcher span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.studio-account .locale-switcher select { padding: .35rem 1.6rem .35rem .6rem; border: 1px solid #ddd4cc; border-radius: 8px; background: #fff; color: #292629; font-size: .82rem; }
+.studio-user { position: relative; }
+.studio-user summary { list-style: none; cursor: pointer; }
+.studio-user summary::-webkit-details-marker { display: none; }
+.studio-user summary span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #5d3450; color: #fff; font-weight: 600; font-size: .85rem; }
+.studio-user > div { position: absolute; right: 0; top: calc(100% + 10px); display: grid; gap: .35rem; min-width: 230px; padding: 1rem; border: 1px solid #e3dbd3; border-radius: 14px; background: #fff; box-shadow: 0 24px 50px -24px rgba(43, 20, 36, .4); }
+.studio-user > div small { color: #6f666d; margin-bottom: .5rem; overflow-wrap: anywhere; }
+.studio-user > div a, .studio-user > div button { padding: .5rem .6rem; border: 0; border-radius: 8px; background: none; color: #292629; font: inherit; font-size: .9rem; text-align: left; text-decoration: none; cursor: pointer; }
+.studio-user > div a:hover, .studio-user > div button:hover { background: #f3eee8; }
+.studio-preview-badge { padding: .3rem .6rem; border-radius: 99px; background: #f4e3de; color: #8e3b2c; font-size: .72rem; font-weight: 600; }
+/* Inside a project the workspace has its own chrome. */
+.studio-shell--top:has(.workspace-shell) > .studio-topbar { display: none; }
+@media (max-width: 700px) { .studio-topbar nav a:not(:first-child), .studio-account .locale-switcher { display: none; } .studio-topbar { gap: 1rem; } }
