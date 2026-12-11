@@ -1255,3 +1255,37 @@ model WordCountSnapshot {
   @@unique([seriesId, day])
   @@index([seriesId, day])
 }
+
+enum ManuscriptReportStatus {
+  DRAFT
+  PAID
+  GENERATING
+  READY
+  FAILED
+}
+
+model ManuscriptReport {
+  id              String                 @id @default(cuid())
+  token           String                 @unique
+  title           String
+  genre           String
+  language        String
+  text            String
+  stats           Json
+  status          ManuscriptReportStatus @default(DRAFT)
+  email           String?
+  stripeSessionId String?                @unique
+  amountTotal     Int?
+  currency        String?
+  paidAt          DateTime?
+  progress        Int                    @default(0)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  report          Json?
+  error           String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([status, startedAt])
+  @@index([email])
+}

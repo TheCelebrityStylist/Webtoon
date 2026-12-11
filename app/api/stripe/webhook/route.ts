@@ -3,8 +3,11 @@ import type Stripe from "stripe";
 import { Prisma, SubscriptionStatus } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { planCatalog, stripeConfig, type PlanKey } from "@/lib/stripe";
+import { after } from "next/server";
+import { generateReport, markPaid, stripeClient } from "@/server/manuscript-report";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 const statuses: Record<Stripe.Subscription.Status, SubscriptionStatus> = {
   incomplete: "INCOMPLETE", incomplete_expired: "INCOMPLETE", trialing: "TRIALING", active: "ACTIVE",
@@ -36,7 +39,9 @@ async function synchronizeSubscription(subscription: Stripe.Subscription) {
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
   const raw = await request.text();
-  const { stripe, webhookSecret } = stripeConfig();
+  // Built from the secret key alone so one-off payments work even before subscription prices are configured.
+  const stripe = stripeClient();
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!signature || !webhookSecret) return Response.json({ error: "Webhook is not configured" }, { status: 503 });
   let event: Stripe.Event;
   try { event = stripe.webhooks.constructEvent(raw, signature, webhookSecret); }
@@ -51,6 +56,10 @@ export async function POST(request: Request) {
 
   try {
     if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") await synchronizeSubscription(event.data.object);
+    if ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") && event.data.object.metadata?.kind === "manuscript_report") {
+      const session = event.data.object;
+      if (await markPaid(session)) after(() => generateReport(session.metadata!.report_token!).then(() => undefined));
+    }
     await prisma.stripeEvent.update({ where: { id: event.id }, data: { processedAt: new Date() } });
     return Response.json({ received: true });
   } catch (error) {
