@@ -22,7 +22,7 @@ export async function mergeStoryworldBranch(input: {
     for (const sceneId of input.selection.sceneIds) {
       const override = await tx.branchSceneOverride.findFirst({ where: { branchId: source.id, sceneId }, include: { branchDocument: true, baseCheckpoint: true } });
       if (!override) throw Object.assign(new Error("Branch scene override not found"), { code: "OVERRIDE_NOT_FOUND", status: 422 });
-      const targetDocument = await tx.sceneCollaborativeDocument.findFirst({ where: { sceneId, branchId: target.parentId ? target.id : null } });
+      const targetDocument = await tx.sceneCollaborativeDocument.findFirst({ orderBy: { createdAt: "asc" }, where: { sceneId, branchId: target.parentId ? target.id : null } });
       if (!targetDocument) throw Object.assign(new Error("Target scene document not found"), { code: "TARGET_DOCUMENT_NOT_FOUND", status: 422 });
       if (targetDocument.snapshotSequence !== override.baseCheckpoint.sequence) throw Object.assign(new Error("Both histories edited this scene"), { code: "SEMANTIC_MERGE_CONFLICT", status: 409 });
       inverseScenes.push({ documentId: targetDocument.id, snapshot: Buffer.from(targetDocument.snapshot).toString("base64"), stateVector: Buffer.from(targetDocument.stateVector).toString("base64"), snapshotSequence: targetDocument.snapshotSequence });

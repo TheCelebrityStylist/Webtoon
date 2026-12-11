@@ -94,7 +94,7 @@ export async function POST(
     ]);
     let checkpointId = parsed.data.checkpointId;
     if (!checkpointId) {
-      const document = await prisma.sceneCollaborativeDocument.findFirst({
+      const document = await prisma.sceneCollaborativeDocument.findFirst({ orderBy: { createdAt: "asc" },
         where: { sceneId: parsed.data.sceneId, branchId: null },
         select: { snapshotSequence: true },
       });

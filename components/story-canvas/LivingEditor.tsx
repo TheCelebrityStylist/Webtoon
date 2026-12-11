@@ -22,7 +22,8 @@ import type {
 import { DemoStoryworldDataSource } from "@/lib/storyworld/data-source";
 import { StoryIcon } from "./StoryIcon";
 import { useCollaborativeScene } from "./hooks/useCollaborativeScene";
-import { MANUSCRIPT_META } from "@/lib/storyworld/local-first/y-document";
+import { MANUSCRIPT_META, PROSEMIRROR_FRAGMENT } from "@/lib/storyworld/local-first/y-document";
+import { saveStatusLabel } from "@/lib/storyworld/local-first/save-status";
 type Suggestion = {
   trigger: "@" | "#" | "!" | "/";
   query: string;
@@ -98,27 +99,33 @@ export function LivingEditor({
     initialText: scene.manuscriptText,
     enabled: production,
   });
+  const seedKey = `${scene.id}:${branchId ?? "main"}`;
+  const [seededFor, setSeededFor] = useState<string | null>(null);
+  const seeded = seededFor === seedKey;
+  const bound = collaboration.ready && seeded;
   const demoStoryworld = useMemo(
     () => new DemoStoryworldDataSource(projectId),
     [projectId],
   );
   const extensions = useMemo(
     () =>
-      production
+      production && bound
         ? [
             StarterKit.configure({ history: false }),
             StableBlockIds,
             StoryDecorations,
-            Collaboration.configure({ document: collaboration.document }),
+            Collaboration.configure({ document: collaboration.document, field: PROSEMIRROR_FRAGMENT }),
           ]
         : [StarterKit, StableBlockIds, StoryDecorations],
-    [collaboration.document, production],
+    [collaboration.document, bound, production],
   );
   const editor = useEditor(
     {
       immediatelyRender: false,
       extensions,
-      content: production
+      // Until the collaborative copy is ready, show the server's text read-only so the page never flashes empty.
+      editable: !production || bound,
+      content: production && bound
         ? undefined
         : normalizeManuscript(
             scene.manuscriptJson,
@@ -133,7 +140,7 @@ export function LivingEditor({
           "data-placeholder": "Start writing…",
         },
       },
-      onCreate: ({ editor: instance }) => instance.commands.focus("end"),
+      onCreate: ({ editor: instance }) => { if (instance.isEditable) instance.commands.focus("end"); },
       onUpdate: ({ editor: instance }) => {
         const text = instance.getText({ blockSeparator: "\n\n" });
         if (production) {
@@ -185,37 +192,21 @@ export function LivingEditor({
       onSelectionUpdate: ({ editor: instance }) =>
         setSelectionMenu(!instance.state.selection.empty),
     },
-    [scene.id, production, collaboration.document],
+    [scene.id, production, collaboration.document, bound],
   );
+  // Seed an empty collaborative document from the server's text before the editor binds to it, so the
+  // editor never initialises the shared document with a blank paragraph of its own.
   useEffect(() => {
-    if (
-      !editor ||
-      !production ||
-      !collaboration.localHydrated ||
-      (collaboration.status !== "synced" && collaboration.status !== "offline")
-    )
-      return;
-    const fragment = collaboration.document.getXmlFragment("prosemirror");
-    if (fragment.length === 0)
+    if (!editor || !production || !collaboration.ready || seeded) return;
+    const fragment = collaboration.document.getXmlFragment(PROSEMIRROR_FRAGMENT);
+    if (fragment.length === 0 && scene.manuscriptText.trim())
       prosemirrorJSONToYXmlFragment(
         editor.schema,
-        normalizeManuscript(
-          scene.manuscriptJson,
-          scene.manuscriptText,
-          scene.id,
-        ),
+        normalizeManuscript(scene.manuscriptJson, scene.manuscriptText, scene.id),
         fragment,
       );
-  }, [
-    collaboration.document,
-    collaboration.localHydrated,
-    collaboration.status,
-    editor,
-    production,
-    scene.id,
-    scene.manuscriptJson,
-    scene.manuscriptText,
-  ]);
+    setSeededFor(seedKey);
+  }, [collaboration.document, collaboration.ready, editor, production, scene.id, scene.manuscriptJson, scene.manuscriptText, seeded, seedKey]);
   useEffect(() => {
     if (!editor || production || !branchId) return;
     let active = true;
@@ -389,7 +380,7 @@ export function LivingEditor({
         />
         <small>
           {draft.trim().split(/\s+/).filter(Boolean).length} words ·{" "}
-          {production ? collaboration.status : "local"}
+          {production ? saveStatusLabel[collaboration.status] : "Saved on this device"}
         </small>
       </header>
       <div
