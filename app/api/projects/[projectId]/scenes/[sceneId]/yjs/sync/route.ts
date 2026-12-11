@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/auth";
 import { requireSceneAccess } from "@/server/scene-access";
+import { AuthorizationError } from "@/server/authorization";
 import { prisma } from "@/lib/prisma";
 import { findSceneDocument, synchronizeSceneDocument } from "@/lib/storyworld/local-first/y-sync-server";
 
@@ -58,6 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
     return Response.json({ ...result, stateVector: encode(result.stateVector), update: encode(result.update) });
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String(error.code) : "SYNC_FAILED";
+    if (code === "P2025" || code === "NOT_FOUND" || code === "FORBIDDEN" || error instanceof AuthorizationError) return Response.json({ error: { code: "NOT_FOUND", message: "Scene not found" } }, { status: 404 });
     if (code !== "BRANCH_NOT_FOUND") console.error("[yjs-sync]", sceneId, error);
     return Response.json({ error: { code, message: code === "BRANCH_NOT_FOUND" ? "Branch not found" : "Scene synchronization failed" } }, { status: code === "BRANCH_NOT_FOUND" ? 404 : 500 });
   }

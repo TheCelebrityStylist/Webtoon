@@ -24,6 +24,8 @@ import { StoryIcon } from "./StoryIcon";
 import { useCollaborativeScene } from "./hooks/useCollaborativeScene";
 import { MANUSCRIPT_META, PROSEMIRROR_FRAGMENT } from "@/lib/storyworld/local-first/y-document";
 import { saveStatusLabel } from "@/lib/storyworld/local-first/save-status";
+
+const isTemporaryId = (id: string) => /^(scene|chapter|part)-/.test(id);
 type Suggestion = {
   trigger: "@" | "#" | "!" | "/";
   query: string;
@@ -97,7 +99,8 @@ export function LivingEditor({
     branchId,
     initialJson: scene.manuscriptJson,
     initialText: scene.manuscriptText,
-    enabled: production,
+    // Optimistic scenes carry a temporary client id until the server confirms them; nothing to sync yet.
+    enabled: production && !isTemporaryId(scene.id),
   });
   const seedKey = `${scene.id}:${branchId ?? "main"}`;
   const [seededFor, setSeededFor] = useState<string | null>(null);

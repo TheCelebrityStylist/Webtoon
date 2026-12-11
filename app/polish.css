@@ -55,3 +55,40 @@
 /* Inside a project the workspace has its own chrome. */
 .studio-shell--top:has(.workspace-shell) > .studio-topbar { display: none; }
 @media (max-width: 700px) { .studio-topbar nav a:not(:first-child), .studio-account .locale-switcher { display: none; } .studio-topbar { gap: 1rem; } }
+
+/* Create dialog: labels stacked over descriptions, a real primary button. */
+.create-dialog { width: min(760px, calc(100vw - 2rem)); border: 0; border-radius: 18px; padding: 0; box-shadow: 0 40px 90px -30px rgba(43, 20, 36, .55); }
+.create-dialog::backdrop { background: rgba(41, 33, 39, .45); backdrop-filter: blur(2px); }
+.create-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.create-grid nav { display: grid; align-content: start; gap: 2px; padding: .8rem; background: #f6f1eb; border-right: 1px solid #e6dfd8; }
+.create-grid nav button { display: grid !important; grid-template-columns: 1fr !important; gap: 2px; justify-items: start; padding: .65rem .8rem; border: 0; border-radius: 10px; background: transparent; text-align: left; font: inherit; color: #292629; cursor: pointer; }
+.create-grid nav button b { font-weight: 600; font-size: .92rem; }
+.create-grid nav button span { position: static !important; font-size: .76rem; color: #7a6f75; line-height: 1.35; }
+.create-grid nav button:hover { background: #efe8e1; }
+.create-grid nav button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(41, 30, 38, .12); }
+.create-grid form { display: grid; gap: 1rem; align-content: start; padding: 1.5rem 1.6rem; }
+.create-grid form label { display: grid; gap: .35rem; font-size: .82rem; font-weight: 600; }
+.create-grid form input, .create-grid form textarea { width: 100%; padding: .7rem .8rem; border: 1px solid #d8cfc7; border-radius: 10px; font: 400 .95rem system-ui, sans-serif; background: #fff; }
+.create-grid form textarea { min-height: 90px; resize: vertical; }
+.create-grid form input:focus, .create-grid form textarea:focus { outline: 2px solid #5d3450; outline-offset: 1px; border-color: transparent; }
+.create-grid form footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .4rem; }
+.create-grid form footer button { height: auto !important; min-height: 0 !important; padding: .7rem 1.1rem !important; border-radius: 10px; font: 600 .9rem system-ui, sans-serif; cursor: pointer; }
+.create-grid form footer button[type="button"] { border: 1px solid #ddd3ca; background: #fff; color: #292629; }
+.create-grid form footer button[type="submit"] { border: 0; background: #5d3450 !important; color: #fff !important; text-transform: none; }
+.create-grid form footer button[type="submit"]:hover { background: #4a2840 !important; }
+@media (max-width: 700px) { .create-grid { grid-template-columns: 1fr; } }
+.create-grid form footer button{white-space:nowrap}.create-dialog>header{display:flex;justify-content:space-between;align-items:start;padding:1.3rem 1.6rem;border-bottom:1px solid #ece5de}.create-dialog>header small{font-size:.68rem;font-weight:700;letter-spacing:.14em;color:#b4533f}.create-dialog>header h2{margin:.3rem 0 0;font:400 1.5rem Georgia,serif}.create-dialog>header button{border:0;background:none;font-size:1.4rem;line-height:1;cursor:pointer;color:#6f666d;width:36px;height:36px;border-radius:50%}.create-dialog>header button:hover{background:#f3eee8}
+
+/* Inline "new chapter / new scene" card: visible above the outline footer instead of clipped at the bottom edge. */
+.story-outline { position: relative; }
+.story-outline .inline-structure-create { position: absolute; left: 12px; right: 12px; bottom: 76px; z-index: 6; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .6rem .6rem .6rem .8rem; border: 1px solid #d9cdd4; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -18px rgba(43, 20, 36, .45); animation: morrow-pop .14s ease-out; }
+.story-outline .inline-structure-create svg { color: #5d3450; }
+.story-outline .inline-structure-create input { min-width: 0; padding: .45rem .3rem; border: 0; outline: none; background: transparent; font: 400 .95rem system-ui, sans-serif; }
+.story-outline .inline-structure-create button { padding: .5rem .85rem; border: 0; border-radius: 8px; background: #5d3450; color: #fff; font: 600 .82rem system-ui, sans-serif; cursor: pointer; }
+.story-outline .inline-structure-create button:hover { background: #4a2840; }
+@keyframes morrow-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .story-outline .inline-structure-create { animation: none; } }
+/* Long chapter titles no longer run underneath their word count. */
+.outline-chapter header { min-width: 0; }
+.outline-chapter header .chapter-title { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.outline-chapter header .chapter-title small { display: none; }
