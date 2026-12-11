@@ -2,8 +2,9 @@ import { z } from "zod";
 
 export const projectInput = z.object({
   title: z.string().trim().min(2).max(120),
-  logline: z.string().trim().min(10).max(300),
-  synopsis: z.string().trim().min(20).max(5000),
+  // Optional: a writer can fill these in whenever they know them.
+  logline: z.string().trim().max(300),
+  synopsis: z.string().trim().max(5000),
   genre: z.enum(["ACTION", "COMEDY", "DRAMA", "FANTASY", "HORROR", "MYSTERY", "ROMANCE", "SCI_FI", "SLICE_OF_LIFE"]),
   language: z.string().trim().regex(/^[a-z]{2}(-[A-Z]{2})?$/, "Use a language code such as en or nl-NL"),
   audience: z.string().trim().min(2).max(120),
@@ -11,7 +12,7 @@ export const projectInput = z.object({
   regionalVariant: z.enum(["en-GB","en-US","nl-NL","nl-BE","de-DE","de-AT","de-CH","es-ES","es-MX","pt-PT","pt-BR"]),
   pointOfView: z.enum(["FIRST_PERSON","SECOND_PERSON","THIRD_LIMITED","THIRD_OMNISCIENT","MULTIPLE"]),
   narrativeTense: z.enum(["PAST","PRESENT","MIXED"]),
-  premise: z.string().trim().min(20).max(3000),
+  premise: z.string().trim().max(3000),
 });
 
 export const chapterInput=z.object({title:z.string().trim().min(1).max(160),kind:z.enum(["CHAPTER","EPISODE"])});

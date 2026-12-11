@@ -92,3 +92,25 @@
 .outline-chapter header { min-width: 0; }
 .outline-chapter header .chapter-title { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .outline-chapter header .chapter-title small { display: none; }
+
+/* One typographic voice across every workspace page (several used a heavy sans headline). */
+.workspace-frame .studio-content h1 { font: 400 clamp(2.2rem, 4.4vw, 3.3rem) / 1.05 Georgia, "Times New Roman", serif; letter-spacing: -.012em; color: #241f24; }
+.workspace-frame .studio-content h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
+.workspace-frame .studio-content .eyebrow { font-size: .7rem; font-weight: 700; letter-spacing: .16em; color: #b4533f; }
+
+/* Form controls: consistent fields and a real primary button wherever a page didn't style them. */
+.workspace-frame .studio-content :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]), select, textarea) { border: 1px solid #d8cfc7; border-radius: 10px; background: #fff; padding: .65rem .8rem; font: 400 .95rem system-ui, sans-serif; color: #292629; }
+.workspace-frame .studio-content :is(input, select, textarea):focus-visible { outline: 2px solid #5d3450; outline-offset: 1px; border-color: transparent; }
+.workspace-frame .studio-content form > button:not([class]), .workspace-frame .studio-content form footer > button:not([class]), .workspace-frame .studio-content .button:not(.secondary) { display: inline-flex; align-items: center; justify-content: center; min-height: 0; padding: .7rem 1.15rem; border: 0; border-radius: 10px; background: #5d3450; color: #fff; font: 600 .9rem system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.workspace-frame .studio-content .button.secondary { display: inline-flex; padding: .7rem 1.15rem; border: 1px solid #ddd3ca; border-radius: 10px; background: #fffdfa; color: #292629; font-weight: 600; font-size: .9rem; text-decoration: none; min-height: 0; }
+
+/* Search */
+.workspace-frame form.search { display: flex; gap: .6rem; max-width: 760px; margin: 1.4rem 0 1rem; }
+.workspace-frame form.search input { flex: 1; font-size: 1.05rem !important; padding: .85rem 1rem !important; }
+.workspace-frame .search-results { display: grid; gap: .6rem; max-width: 760px; }
+.workspace-frame .search-results > * { display: grid; gap: .2rem; padding: 1rem 1.15rem; border: 1px solid #e3dbd3; border-radius: 12px; background: #fffdfa; color: inherit; text-decoration: none; }
+.workspace-frame .search-results > a:hover { border-color: #cdbac6; }
+.workspace-frame .search-results small { font-size: .66rem; font-weight: 700; letter-spacing: .12em; color: #8b7d85; }
+.workspace-frame .search-results strong { font: 400 1.15rem Georgia, serif; }
+.workspace-frame .search-results p { margin: .2rem 0 0; color: #4a4248; line-height: 1.55; font-family: Georgia, serif; }
+.workspace-frame .search-results mark { background: #f6dccf; color: inherit; border-radius: 3px; padding: 0 2px; }
