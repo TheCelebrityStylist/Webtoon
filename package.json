@@ -43,6 +43,7 @@
     "elkjs": "^0.12.0",
     "fast-check": "^4.9.0",
     "lucide-react": "^1.27.0",
+    "mammoth": "^1.13.1",
     "next": "15.5.12",
     "next-auth": "^5.0.0-beta.30",
     "pdf-lib": "^1.17.1",
