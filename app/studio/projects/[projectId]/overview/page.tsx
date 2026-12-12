@@ -37,21 +37,21 @@ export default async function Overview({ params }: { params: Promise<{ projectId
     <main className={`studio-content ${styles.home}`}>
       <section className={styles.hero}>
         <div>
-          <p className={styles.kicker}>{typeLabel[project.projectType] ?? "Story"}</p>
+          <p className={styles.meta}>{typeLabel[project.projectType] ?? "Story"}</p>
           <h1>{project.title}</h1>
           {project.logline ? <p className={styles.logline}>{project.logline}</p> : <Link className={styles.addLogline} href={`${base}/settings`}>Add a one-line pitch</Link>}
         </div>
         <div className={styles.heroActions}>
-          {latest && <Link className={styles.primary} href={`${base}/chapters/${latest.id}`}>Continue writing</Link>}
-          <Link className={styles.secondary} href={`${base}/settings`}>Project details</Link>
+          {latest && <Link className="m-btn" href={`${base}/chapters/${latest.id}`}>Continue writing</Link>}
+          <Link className="m-btn-quiet" href={`${base}/settings`}>Edit details</Link>
         </div>
       </section>
 
       <section className={styles.stats} aria-label="At a glance">
         <Link href={`${base}/progress`}><span>Words</span><strong>{n(momentum.total)}</strong><small>{momentum.goal.targetWords ? `${momentum.summary.percent}% of ${n(momentum.goal.targetWords)}` : "Set a target"}</small></Link>
-        <Link href={`${base}/progress`}><span>Today</span><strong>{today > 0 ? `+${n(today)}` : n(today)}</strong><small>{momentum.summary.currentStreak > 0 ? `${momentum.summary.currentStreak}-day streak` : "Start a streak"}</small></Link>
+        <Link href={`${base}/progress`} data-today={today > 0 || undefined}><span>Today</span><strong>{today > 0 ? `+${n(today)}` : n(today)}</strong><small>{momentum.summary.currentStreak > 0 ? `${momentum.summary.currentStreak}-day streak` : "Start a streak"}</small></Link>
         <Link href={`${base}/plan`}><span>Chapters</span><strong>{project.chapters.length}</strong><small>{scenes.length} scene{scenes.length === 1 ? "" : "s"}</small></Link>
-        <Link href={`${base}/characters`}><span>Story world</span><strong>{project._count.characters + project._count.locations + project._count.storyObjects}</strong><small>{project._count.characters} people · {project._count.locations} places</small></Link>
+        <Link href={`${base}/characters`}><span>Story world</span><strong>{project._count.characters + project._count.locations + project._count.storyObjects}</strong><small>{project._count.characters} {project._count.characters === 1 ? "person" : "people"}, {project._count.locations} {project._count.locations === 1 ? "place" : "places"}</small></Link>
       </section>
 
       <div className={styles.columns}>
@@ -77,7 +77,7 @@ export default async function Overview({ params }: { params: Promise<{ projectId
         <div className={styles.side}>
           <ExportPanel projectId={project.id} empty={momentum.total === 0} />
           <section className={styles.panel}>
-            <header><h2>Keep going</h2></header>
+            <header><h2>More</h2></header>
             <ul className={styles.links}>
               <li><Link href={`${base}/progress`}>Goals & progress</Link></li>
               <li><Link href={`${base}/characters`}>Characters</Link></li>

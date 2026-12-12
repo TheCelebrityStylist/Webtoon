@@ -40,44 +40,47 @@ export default async function ProjectsPage() {
   return (
     <main className={styles.library}>
       <header className={styles.heading}>
-        <div><p>Your library</p><h1>{cards.length ? "Pick up where you left off." : "Your first story starts here."}</h1></div>
-        {cards.length > 0 && <Link className={styles.primary} href="/studio/projects/new">New project</Link>}
+        <h1>Projects</h1>
+        {cards.length > 0 && <Link className="m-btn" href="/studio/projects/new">New project</Link>}
       </header>
 
       {!first ? (
         <section className={styles.empty}>
-          <p>Start from a blank page, upload a manuscript you already have, paste an outline, or begin with a proven structure.</p>
-          <Link className={styles.primary} href="/studio/projects/new">Create your first project</Link>
+          <h2>Start your first story</h2>
+          <p>Begin on a blank page, bring in a manuscript you already have, paste an outline, or start from a proven structure.</p>
+          <Link className="m-btn" href="/studio/projects/new">Create a project</Link>
         </section>
       ) : (
         <>
           <Link className={styles.feature} href={first.latest ? `/studio/projects/${first.id}/chapters/${first.latest.id}` : `/studio/projects/${first.id}/overview`}>
-            <div>
-              <span className={styles.type}>{typeLabel[first.projectType] ?? "Story"} · edited {ago(first.edited)}</span>
+            <div className={styles.featureText}>
+              <span className={styles.meta}>Last edited {ago(first.edited)}</span>
               <h2>{first.title}</h2>
               {first.logline && <p>{first.logline}</p>}
             </div>
-            <dl>
-              <div><dt>Words</dt><dd>{n(first.words)}</dd></div>
-              <div><dt>Chapters</dt><dd>{first.chaptersCount}</dd></div>
-              {first.target && <div><dt>Target</dt><dd>{Math.min(100, Math.round((first.words / first.target) * 100))}%</dd></div>}
-            </dl>
-            {first.target && <i className={styles.bar}><b style={{ width: `${Math.min(100, (first.words / first.target) * 100)}%` }} /></i>}
-            <span className={styles.cta}>Continue writing →</span>
+            <div className={styles.featureSide}>
+              <dl>
+                <div><dt>Words</dt><dd>{n(first.words)}</dd></div>
+                <div><dt>Chapters</dt><dd>{first.chaptersCount}</dd></div>
+              </dl>
+              <span className="m-btn">Continue writing</span>
+            </div>
+            {first.target && <i className={styles.bar} title={`${Math.round((first.words / first.target) * 100)}% of ${n(first.target)} words`}><b style={{ width: `${Math.min(100, (first.words / first.target) * 100)}%` }} /></i>}
           </Link>
           {rest.length > 0 && (
-            <ul className={styles.grid}>
-              {rest.map(p => (
-                <li key={p.id}>
-                  <Link href={p.latest ? `/studio/projects/${p.id}/chapters/${p.latest.id}` : `/studio/projects/${p.id}/overview`}>
-                    <span className={styles.type}>{typeLabel[p.projectType] ?? "Story"}</span>
-                    <strong>{p.title}</strong>
-                    <small>{n(p.words)} words · {p.chaptersCount} chapter{p.chaptersCount === 1 ? "" : "s"}</small>
-                    <em>Edited {ago(p.edited)}</em>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <table className={styles.table}>
+              <thead><tr><th scope="col">Title</th><th scope="col">Form</th><th scope="col" className={styles.num}>Words</th><th scope="col">Last edited</th></tr></thead>
+              <tbody>
+                {rest.map(p => (
+                  <tr key={p.id}>
+                    <td><Link href={p.latest ? `/studio/projects/${p.id}/chapters/${p.latest.id}` : `/studio/projects/${p.id}/overview`}>{p.title}</Link></td>
+                    <td>{typeLabel[p.projectType] ?? "Story"}</td>
+                    <td className={styles.num}>{n(p.words)}</td>
+                    <td>{ago(p.edited)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </>
       )}
