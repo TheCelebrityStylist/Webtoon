@@ -5,6 +5,7 @@ import * as Y from "yjs";
 import type { JSONContent } from "@tiptap/react";
 import { HttpCollaborationTransport } from "@/lib/storyworld/local-first/collaboration-transport";
 import { createSceneYDocument, encodeSceneSnapshot } from "@/lib/storyworld/local-first/y-document";
+import { publishSaveStatus } from "@/lib/storyworld/local-first/save-status";
 
 export function useCollaborativeScene(input: {
   projectId: string;
@@ -20,7 +21,10 @@ export function useCollaborativeScene(input: {
   const [status, setStatus] = useState<"local" | "syncing" | "synced" | "offline" | "conflict">("local");
   const [localHydrated, setLocalHydrated] = useState(!input.enabled);
   const [snapshotSequence, setSnapshotSequence] = useState(0);
-  const pending = useRef<Array<{ mutationId: string; bytes: Uint8Array }>>([]);
+  // The editor binds to the document only once it holds the server's copy (or the local copy while offline).
+  // Binding to an empty document first makes the editor insert a blank paragraph that then merges into the
+  // real text — one extra empty line per session.
+  const [ready, setReady] = useState(!input.enabled);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transport = useMemo(() => new HttpCollaborationTransport(input.projectId), [input.projectId]);
 
@@ -42,47 +46,72 @@ export function useCollaborativeScene(input: {
   useEffect(() => {
     if (!input.enabled) return;
     let active = true;
-    const flush = async () => {
-      if (!pending.current.length || !navigator.onLine) {
-        if (!navigator.onLine) setStatus("offline");
-        return;
-      }
-      const outgoing = pending.current.splice(0);
+    // What the server is known to hold. Every push sends the full difference against it, so an edit
+    // made before this listener existed (or lost to a failed request) is always delivered — Yjs cannot
+    // apply a client's later edits until it has all of that client's earlier ones.
+    let serverVector: Uint8Array | null = null;
+    let inFlight = false;
+    let dirty = false;
+    const push = async () => {
+      if (inFlight) { dirty = true; return; }
+      if (!navigator.onLine) { setStatus("offline"); return; }
+      inFlight = true; dirty = false;
       setStatus("syncing");
+      const bytes = serverVector ? Y.encodeStateAsUpdate(document, serverVector) : Y.encodeStateAsUpdate(document);
       try {
         const result = await transport.sync({
           sceneId: input.sceneId,
           branchId: input.branchId,
           stateVector: Y.encodeStateVector(document),
-          updates: outgoing,
+          updates: bytes.length > 2 ? [{ mutationId: crypto.randomUUID(), bytes }] : [],
         });
         Y.applyUpdate(document, result.update, "server-sync");
-        if (active) { setSnapshotSequence(result.snapshotSequence); setStatus("synced"); }
+        serverVector = result.stateVector;
+        if (active) { setSnapshotSequence(result.snapshotSequence); setStatus(dirty ? "local" : "synced"); setReady(true); }
       } catch {
-        pending.current.unshift(...outgoing);
+        dirty = true;
         if (active) setStatus(navigator.onLine ? "conflict" : "offline");
+      } finally {
+        inFlight = false;
+        if (dirty && active) { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => void push(), navigator.onLine ? 1500 : 5000); }
       }
     };
-    const update = (bytes: Uint8Array, origin: unknown) => {
+    const update = (_bytes: Uint8Array, origin: unknown) => {
       if (origin === "server-sync" || origin === "server-snapshot") return;
-      pending.current.push({ mutationId: crypto.randomUUID(), bytes });
       setStatus(navigator.onLine ? "local" : "offline");
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), 350);
+      timer.current = setTimeout(() => void push(), 350);
     };
     document.on("update", update);
-    const reconnect = () => void flush();
+    const reconnect = () => void push();
     addEventListener("online", reconnect);
-    void transport.sync({ sceneId: input.sceneId, branchId: input.branchId, stateVector: Y.encodeStateVector(document), updates: [] })
-      .then((result) => { Y.applyUpdate(document, result.update, "server-sync"); if (active) { setSnapshotSequence(result.snapshotSequence); setStatus("synced"); } })
-      .catch(() => { if (active) setStatus(navigator.onLine ? "conflict" : "offline"); });
+    // Flush before the tab closes or is hidden so the last sentence is never left only in the browser.
+    const hide = () => { if (globalThis.document.visibilityState === "hidden") void push(); };
+    globalThis.document.addEventListener("visibilitychange", hide);
+    void push();
+    // Offline or a slow network must never lock the writer out: fall back to the local copy.
+    const fallback = setTimeout(() => { if (active) setReady(true); }, navigator.onLine ? 6000 : 800);
     return () => {
+      clearTimeout(fallback);
       active = false;
       document.off("update", update);
       removeEventListener("online", reconnect);
+      globalThis.document.removeEventListener("visibilitychange", hide);
       if (timer.current) clearTimeout(timer.current);
+      void push();
     };
   }, [document, input.branchId, input.enabled, input.sceneId, transport]);
 
-  return { document, status, localHydrated, snapshotSequence, snapshot: () => encodeSceneSnapshot(document) };
+  // The studio header shows the real state of the writer's words, and warns before closing with unsaved text.
+  useEffect(() => {
+    if (!input.enabled) return;
+    publishSaveStatus(status);
+    const unsaved = status === "local" || status === "syncing" || status === "conflict";
+    const warn = (event: BeforeUnloadEvent) => { if (unsaved) { event.preventDefault(); event.returnValue = ""; } };
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [input.enabled, status]);
+  useEffect(() => () => publishSaveStatus(null), []);
+
+  return { document, status, localHydrated, ready: ready && localHydrated, snapshotSequence, snapshot: () => encodeSceneSnapshot(document) };
 }

@@ -16,7 +16,7 @@ describe("studio authorization policy", () => {
 
 describe("project inputs and story-bible isolation", () => {
   const valid = { title:"Glass Harbour",logline:"A mapmaker erases every place she draws from memory.",synopsis:"A long enough synopsis that establishes the central narrative promise.",genre:"FANTASY",language:"en",audience:"Young adult fantasy readers",projectType:"NOVEL",regionalVariant:"en-GB",pointOfView:"THIRD_LIMITED",narrativeTense:"PAST",premise:"Every finished map erases its subject from collective memory." };
-  it("validates project creation", () => { expect(projectInput.safeParse(valid).success).toBe(true); expect(projectInput.safeParse({ ...valid, logline: "short" }).success).toBe(false); });
+  it("validates project creation", () => { expect(projectInput.safeParse(valid).success).toBe(true); expect(projectInput.safeParse({ ...valid, title: "X" }).success).toBe(false); expect(projectInput.safeParse({ ...valid, logline: "", synopsis: "", premise: "" }).success).toBe(true); });
   it("keeps story-bible records project scoped", () => { expect(belongsToProject("project-a", "project-b")).toBe(false); });
   it("validates structured characters", () => { expect(characterInput.safeParse({ name: "Ilya", aliases: "", pronouns: "she/her", role: "Protagonist", lifeStage: "Adult", appearance: "", personality: "", speechStyle: "", motivations: "", goals: "", fears: "", secrets: "", locationId: "" }).success).toBe(true); });
 });

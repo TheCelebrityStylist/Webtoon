@@ -2,6 +2,9 @@ import path from "node:path";
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(process.cwd()),
+  // Manuscripts are uploaded through the new-project server action.
+  experimental: { serverActions: { bodySizeLimit: "25mb" } },
+  devIndicators: false,
   transpilePackages: ["yjs", "y-prosemirror", "y-indexeddb", "y-protocols"],
   webpack(config) {
     config.resolve.alias = {

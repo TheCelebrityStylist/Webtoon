@@ -1,7 +1,10 @@
 import * as Y from "yjs";
 import type { JSONContent } from "@tiptap/react";
 
-export const PROSEMIRROR_FRAGMENT = "prosemirror";
+/** Tiptap's Collaboration extension binds the editor to this fragment ("default" unless configured). */
+export const PROSEMIRROR_FRAGMENT = "default";
+/** Older builds seeded content into this fragment, which the editor never displayed. */
+export const LEGACY_SEED_FRAGMENT = "prosemirror";
 export const MANUSCRIPT_META = "morrow-manuscript";
 
 export function createSceneYDocument(sceneId: string, initial?: { json: JSONContent; text: string }) {

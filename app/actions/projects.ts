@@ -6,6 +6,9 @@ import { projectInput, characterInput, locationInput, worldRuleInput } from "@/d
 import { requireUser } from "@/server/session";
 import { requireProjectAccess, requireWorkspaceRole } from "@/server/authorization";
 import type { FormState } from "./auth";
+import { countWords } from "@/domain/momentum";
+import { manuscriptFromText } from "@/lib/story-canvas/manuscript";
+import { MAX_START_WORDS, structureFromManuscript, structureFromOutline, summarize, templates, type StartChapter, type TemplateKey } from "@/lib/project-start";
 
 const values = (data: FormData) => Object.fromEntries(data.entries());
 const slugify = (title: string) => title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -17,14 +20,67 @@ export async function createProject(_: FormState, data: FormData): Promise<FormS
   const project = await prisma.series.create({ data: { ...parsed.data, slug: `${slugify(parsed.data.title)}-${Date.now().toString(36)}`, workspaceId: membership.workspaceId } });
   redirect(`/studio/projects/${project.id}/overview`);
 }
-export async function createCommercialProject(data: FormData) {
-  const user = await requireUser(); const title = String(data.get("title") ?? "").trim(); const type = String(data.get("projectType") ?? "NOVEL"); const method = String(data.get("startingMethod") ?? "blank");
-  if (title.length < 2) throw new Error("Give the project a title.");
-  const projectType = ({ BOOK_SERIES: "NOVEL", TV_SERIES: "SERIAL_FICTION", GAME_NARRATIVE: "NARRATIVE_DESIGN", CUSTOM: "NOVEL" } as Record<string, string>)[type] ?? type;
-  if (!["NOVEL", "SCREENPLAY", "WEBTOON", "SERIAL_FICTION", "COMIC", "NARRATIVE_DESIGN"].includes(projectType)) throw new Error("Choose a supported project type.");
-  const membership = await prisma.workspaceMember.findFirst({ where: { userId: user.id, role: "OWNER" } }); if (!membership) throw new Error("An owner workspace is required.");
-  const result = await prisma.$transaction(async (tx) => { const project = await tx.series.create({ data: { title, slug: `${slugify(title)}-${Date.now().toString(36)}`, workspaceId: membership.workspaceId, projectType: projectType as "NOVEL", logline: "A new story taking shape in Morrow.", synopsis: "This project was created in the commercial writing workspace.", premise: "", genre: "DRAMA", language: "en", audience: "General", regionalVariant: "en-US", pointOfView: "THIRD_LIMITED", narrativeTense: "PAST" } }); const chapter = await tx.chapter.create({ data: { seriesId: project.id, title: projectType === "SCREENPLAY" ? "Act One" : projectType === "WEBTOON" || projectType === "SERIAL_FICTION" ? "Episode One" : "Chapter One", number: 1, position: 0 } }); const scene = await tx.scene.create({ data: { chapterId: chapter.id, title: "Untitled scene", position: 0 } }); await tx.importJob.create({ data: { seriesId: project.id, userId: user.id, provider: method, sourceId: `onboarding:${method}`, status: method === "blank" || method === "demo" ? "COMPLETED" : "PENDING", result: { startingMethod: method } } }); return { project, scene }; });
-  redirect(method === "google" ? `/studio/projects/${result.project.id}/chapters/${result.scene.id}?panel=sync` : `/studio/projects/${result.project.id}/chapters/${result.scene.id}`);
+export type StartState = { error?: string };
+const projectTypes: Record<string, string> = { BOOK_SERIES: "NOVEL", TV_SERIES: "SERIAL_FICTION", GAME_NARRATIVE: "NARRATIVE_DESIGN", CUSTOM: "NOVEL" };
+const firstChapterTitle = (type: string) => type === "SCREENPLAY" ? "Act One" : type === "WEBTOON" || type === "SERIAL_FICTION" ? "Episode One" : "Chapter One";
+
+async function readStartFile(file: File): Promise<string> {
+  if (file.size > 20 * 1024 * 1024) throw new StartError("That file is over 20 MB. Save it as .docx without images and try again.");
+  const name = file.name.toLowerCase();
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (name.endsWith(".docx")) { const mammoth = (await import("mammoth")).default; return (await mammoth.extractRawText({ buffer })).value; }
+  if (/\.(txt|md|markdown|text|fountain)$/.test(name)) return buffer.toString("utf8");
+  throw new StartError("Upload a .docx, .txt or .md file. From Google Docs: File → Download → Microsoft Word (.docx).");
+}
+class StartError extends Error {}
+
+export async function createCommercialProject(_: StartState, data: FormData): Promise<StartState> {
+  const user = await requireUser();
+  const title = String(data.get("title") ?? "").trim();
+  const type = String(data.get("projectType") ?? "NOVEL");
+  const method = String(data.get("startingMethod") ?? "blank");
+  if (title.length < 2) return { error: "Give the project a title." };
+  const projectType = projectTypes[type] ?? type;
+  if (!["NOVEL", "SCREENPLAY", "WEBTOON", "SERIAL_FICTION", "COMIC", "NARRATIVE_DESIGN"].includes(projectType)) return { error: "Choose a supported project type." };
+  const membership = await prisma.workspaceMember.findFirst({ where: { userId: user.id, role: "OWNER" } });
+  if (!membership) return { error: "Your workspace isn't set up yet. Sign out and in again." };
+
+  let structure: StartChapter[] = [{ title: firstChapterTitle(projectType), scenes: [{ title: "Untitled scene", text: "", purpose: "" }] }];
+  try {
+    if (method === "upload") {
+      const file = data.get("file");
+      if (!(file instanceof File) || file.size === 0) return { error: "Choose the manuscript file to upload." };
+      const text = await readStartFile(file);
+      if (countWords(text) === 0) return { error: "That file has no text we could read." };
+      if (countWords(text) > MAX_START_WORDS) return { error: "That manuscript is over 400,000 words. Split it into separate books." };
+      structure = structureFromManuscript(text);
+    } else if (method === "outline") {
+      const outline = String(data.get("outline") ?? "");
+      if (!outline.trim()) return { error: "Paste your outline first." };
+      structure = structureFromOutline(outline);
+    } else if (method === "template") {
+      const key = String(data.get("template") ?? "") as TemplateKey;
+      if (!templates[key]) return { error: "Choose a template." };
+      structure = templates[key].build();
+    }
+  } catch (error) {
+    return { error: error instanceof StartError ? error.message : "We couldn't read that file. Try saving it again as .docx." };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const project = await tx.series.create({ data: { title, slug: `${slugify(title)}-${Date.now().toString(36)}`, workspaceId: membership.workspaceId, projectType: projectType as "NOVEL", logline: "", synopsis: "", premise: "", genre: "DRAMA", language: "en", audience: "General", regionalVariant: "en-US", pointOfView: "THIRD_LIMITED", narrativeTense: "PAST" } });
+    let firstSceneId = "";
+    for (const [c, chapter] of structure.entries()) {
+      const created = await tx.chapter.create({ data: { seriesId: project.id, title: chapter.title.slice(0, 160), number: c + 1, position: c } });
+      for (const [i, scene] of chapter.scenes.entries()) {
+        const row = await tx.scene.create({ data: { chapterId: created.id, title: scene.title.slice(0, 160), position: i, purpose: scene.purpose, manuscriptText: scene.text, manuscriptJson: manuscriptFromText(scene.text, `${created.id}-${i}`) as never, wordCount: countWords(scene.text) } });
+        firstSceneId ||= row.id;
+      }
+    }
+    await tx.importJob.create({ data: { seriesId: project.id, userId: user.id, provider: method, sourceId: `onboarding:${method}`, status: method === "google" ? "PENDING" : "COMPLETED", result: { startingMethod: method, ...summarize(structure) } } });
+    return { project, firstSceneId };
+  }, { timeout: 60_000 });
+  redirect(method === "google" ? `/studio/projects/${result.project.id}/chapters/${result.firstSceneId}?panel=sync` : `/studio/projects/${result.project.id}/chapters/${result.firstSceneId}`);
 }
 export async function updateProject(projectId: string, _: FormState, data: FormData): Promise<FormState> {
   const user = await requireUser(); await requireProjectAccess(user.id, projectId, ["OWNER", "WRITER", "EDITOR"]);

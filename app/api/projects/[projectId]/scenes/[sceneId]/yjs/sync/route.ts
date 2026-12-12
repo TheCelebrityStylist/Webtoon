@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { auth } from "@/auth";
 import { requireSceneAccess } from "@/server/scene-access";
+import { AuthorizationError } from "@/server/authorization";
 import { prisma } from "@/lib/prisma";
-import { synchronizeSceneDocument } from "@/lib/storyworld/local-first/y-sync-server";
+import { findSceneDocument, synchronizeSceneDocument } from "@/lib/storyworld/local-first/y-sync-server";
 
 const base64 = z.string().min(1).max(16_000_000).regex(/^[A-Za-z0-9+/]*={0,2}$/);
 const inputSchema = z.object({
   branchId: z.string().min(1).optional(),
-  stateVector: base64,
+  stateVector: z.string().max(16_000_000).regex(/^[A-Za-z0-9+/]*={0,2}$/), // empty on a client's first sync
   updates: z.array(z.object({ mutationId: z.string().uuid(), bytes: base64 })).max(100),
 });
 const decode = (value: string) => new Uint8Array(Buffer.from(value, "base64"));
@@ -27,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ proj
   const branchId = new URL(request.url).searchParams.get("branchId") ?? undefined;
   try {
     await authorize(session.user.id, projectId, sceneId, branchId);
-    const document = await prisma.sceneCollaborativeDocument.findFirst({ where: { sceneId, branchId: branchId ?? null } });
+    const document = await findSceneDocument(prisma, sceneId, branchId);
     if (!document) return Response.json({ snapshotSequence: 0, stateVector: "", snapshot: "" });
     return Response.json({
       snapshotSequence: document.snapshotSequence,
@@ -58,6 +59,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
     return Response.json({ ...result, stateVector: encode(result.stateVector), update: encode(result.update) });
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String(error.code) : "SYNC_FAILED";
+    if (code === "P2025" || code === "NOT_FOUND" || code === "FORBIDDEN" || error instanceof AuthorizationError) return Response.json({ error: { code: "NOT_FOUND", message: "Scene not found" } }, { status: 404 });
+    if (code !== "BRANCH_NOT_FOUND") console.error("[yjs-sync]", sceneId, error);
     return Response.json({ error: { code, message: code === "BRANCH_NOT_FOUND" ? "Branch not found" : "Scene synchronization failed" } }, { status: code === "BRANCH_NOT_FOUND" ? 404 : 500 });
   }
 }
